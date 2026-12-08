@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 
 import com.hospital.entity.Appointment;
 import com.hospital.entity.HospitalBill;
+import com.hospital.entity.PharmacyBill;
 import com.hospital.entity.User;
 import com.hospital.service.AdminService;
 
@@ -85,6 +86,14 @@ public class AdminController {
         }
     }
 
+    // Edit staff profile details
+    @PutMapping("/staff/{userId}")
+    public ResponseEntity<?> updateStaff(
+            @PathVariable Long userId,
+            @RequestBody User payload) {
+        return ResponseEntity.ok(adminService.updateStaff(userId, payload));
+    }
+
     // View all patients
     @GetMapping("/patients")
     public ResponseEntity<List<User>> getAllPatients() {
@@ -159,5 +168,11 @@ public class AdminController {
         return ResponseEntity.ok(
                 adminService.getAllBilling()
         );
+    }
+
+    // View all pharmacy billing
+    @GetMapping("/pharmacy-billing")
+    public ResponseEntity<List<PharmacyBill>> getAllPharmacyBilling() {
+        return ResponseEntity.ok(adminService.getAllPharmacyBilling());
     }
 }

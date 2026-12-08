@@ -3,13 +3,16 @@ package com.hospital.service;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import com.hospital.entity.Appointment;
 import com.hospital.entity.HospitalBill;
+import com.hospital.entity.PharmacyBill;
 import com.hospital.entity.User;
 import com.hospital.repository.AppointmentRepository;
 import com.hospital.repository.HospitalBillRepository;
+import com.hospital.repository.PharmacyBillRepository;
 import com.hospital.repository.UserRepository;
 
 @Service
@@ -18,15 +21,18 @@ public class AdminServiceImpl implements AdminService {
     private final UserRepository userRepository;
     private final AppointmentRepository appointmentRepository;
     private final HospitalBillRepository hospitalBillRepository;
+    private final PharmacyBillRepository pharmacyBillRepository;
 
     public AdminServiceImpl(
             UserRepository userRepository,
             AppointmentRepository appointmentRepository,
-            HospitalBillRepository hospitalBillRepository) {
+            HospitalBillRepository hospitalBillRepository,
+            PharmacyBillRepository pharmacyBillRepository) {
 
         this.userRepository = userRepository;
         this.appointmentRepository = appointmentRepository;
         this.hospitalBillRepository = hospitalBillRepository;
+        this.pharmacyBillRepository = pharmacyBillRepository;
     }
 
     // =========================================
@@ -184,6 +190,77 @@ public class AdminServiceImpl implements AdminService {
         return userRepository.findByRole("BED_INCHARGE");
     }
 
+    @Override
+    public User updateStaff(Long userId, User payload) {
+        User existing = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("Staff member not found"));
+
+        if ("PATIENT".equalsIgnoreCase(existing.getRole())) {
+            throw new RuntimeException("Patient accounts cannot be edited from staff management");
+        }
+        if (payload == null) {
+            throw new RuntimeException("Staff details are required");
+        }
+
+        String fullName = payload.getFullName() != null ? payload.getFullName().trim() : "";
+        String email = payload.getEmail() != null ? payload.getEmail().trim().toLowerCase() : "";
+        String mobile = payload.getMobile() != null ? payload.getMobile().trim() : "";
+
+        if (fullName.isEmpty()) {
+            throw new RuntimeException("Full name is required");
+        }
+        if (email.isEmpty() || !email.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            throw new RuntimeException("Valid email address is required");
+        }
+        if (mobile.isEmpty()) {
+            throw new RuntimeException("Mobile number is required");
+        }
+
+        userRepository.findByEmail(email)
+                .ifPresent(found -> {
+                    if (!found.getId().equals(existing.getId())) {
+                        throw new RuntimeException("Email is already registered");
+                    }
+                });
+
+        userRepository.findByMobile(mobile)
+                .ifPresent(found -> {
+                    if (!found.getId().equals(existing.getId())) {
+                        throw new RuntimeException("Mobile number is already registered");
+                    }
+                });
+
+        existing.setFullName(fullName);
+        existing.setEmail(email);
+        existing.setMobile(mobile);
+        existing.setDepartment(trimOrNull(payload.getDepartment()));
+        existing.setQualification(trimOrNull(payload.getQualification()));
+        existing.setSpecialization(trimOrNull(payload.getSpecialization()));
+        existing.setMedicalRegistrationNumber(trimOrNull(payload.getMedicalRegistrationNumber()));
+        if (payload.getExperience() != null && payload.getExperience() < 0) {
+            throw new RuntimeException("Experience cannot be negative");
+        }
+        existing.setExperience(payload.getExperience());
+
+        if (payload.getRole() != null && !payload.getRole().trim().isEmpty()) {
+            String nextRole = payload.getRole().trim().toUpperCase();
+            if ("PATIENT".equals(nextRole) || "ADMIN".equals(nextRole)) {
+                throw new RuntimeException("Invalid staff role change");
+            }
+            if (!"ADMIN".equalsIgnoreCase(existing.getRole())) {
+                existing.setRole(nextRole);
+            }
+        }
+
+        return userRepository.save(existing);
+    }
+
+    private String trimOrNull(String val) {
+        if (val == null) return null;
+        String t = val.trim();
+        return t.isEmpty() ? null : t;
+    }
+
     // =========================================
     // DELETE STAFF
     // =========================================
@@ -199,7 +276,13 @@ public class AdminServiceImpl implements AdminService {
             throw new RuntimeException("Admin cannot be deleted");
         }
 
-        userRepository.delete(user);
+        try {
+            userRepository.delete(user);
+            userRepository.flush();
+        } catch (DataIntegrityViolationException ex) {
+            throw new RuntimeException(
+                    "Cannot delete staff member with existing clinical or billing records. Deactivate the account instead.");
+        }
     }
 
     // =========================================
@@ -220,5 +303,10 @@ public class AdminServiceImpl implements AdminService {
     public List<HospitalBill> getAllBilling() {
 
         return hospitalBillRepository.findAll();
+    }
+
+    @Override
+    public List<PharmacyBill> getAllPharmacyBilling() {
+        return pharmacyBillRepository.findAll();
     }
 }

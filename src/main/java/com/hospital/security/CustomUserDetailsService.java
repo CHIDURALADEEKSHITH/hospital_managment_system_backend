@@ -43,30 +43,14 @@ public class CustomUserDetailsService implements UserDetailsService {
             role = role.substring(5);
         }
 
-        System.out.println("-----------------------------------------");
-        System.out.println("USER LOADED");
-        System.out.println("Email      : " + user.getEmail());
-        System.out.println("User ID    : " + user.getId());
-        System.out.println("Role in DB : " + user.getRole());
-        System.out.println("Role used  : " + role);
-        System.out.println("Status     : " + user.getStatus());
-        System.out.println("-----------------------------------------");
+        String status = user.getStatus() == null ? "" : user.getStatus().trim().toUpperCase();
+        boolean active = "ACTIVE".equals(status) || "APPROVED".equals(status);
 
-        /*
-         * .roles("RECEPTIONIST")
-         * automatically creates:
-         *
-         * ROLE_RECEPTIONIST
-         *
-         * Same for:
-         * ROLE_PHARMACIST
-         * ROLE_LAB_INCHARGE
-         * ROLE_BED_INCHARGE
-         */
         return org.springframework.security.core.userdetails.User
                 .withUsername(user.getEmail())
                 .password(user.getPassword())
                 .roles(role)
+                .disabled(!active)
                 .build();
     }
 }

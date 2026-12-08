@@ -18,4 +18,10 @@ public interface ConsultationRepository extends JpaRepository<Consultation, Long
     List<Consultation> findByDoctorId(Long doctorId);
 
     boolean existsByAppointmentId(Long appointmentId);
+
+    List<Consultation> findByAdmissionRecommendedTrue();
+
+    List<Consultation> findByDischargeRecommendedTrue();
+
+    List<Consultation> findByOperationRecommendedTrue();
 }

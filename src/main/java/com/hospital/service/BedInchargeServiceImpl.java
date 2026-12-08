@@ -2,6 +2,7 @@ package com.hospital.service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.LinkedHashMap;
 import java.util.ArrayList;
 
@@ -90,8 +91,8 @@ public class BedInchargeServiceImpl implements BedInchargeService {
                         new RuntimeException("Room not found in the selected ward"));
 
         boolean movingToAnotherRoom =
-                !existingBed.getWardName().equals(bed.getWardName())
-                || !existingBed.getRoomNumber().equals(bed.getRoomNumber());
+                !Objects.equals(existingBed.getWardName(), bed.getWardName())
+                || !Objects.equals(existingBed.getRoomNumber(), bed.getRoomNumber());
 
         if (movingToAnotherRoom) {
 
@@ -114,11 +115,16 @@ public class BedInchargeServiceImpl implements BedInchargeService {
     }
 
     @Override
+    @Transactional
     public Bed assignBed(Long admissionId, Long bedId) {
 
         Admission admission = admissionRepository.findById(admissionId)
                 .orElseThrow(() ->
                         new RuntimeException("Admission not found"));
+
+        if (!"ADMITTED".equalsIgnoreCase(admission.getStatus())) {
+            throw new RuntimeException("Cannot assign bed to a non-active admission");
+        }
 
         Bed bed = bedRepository.findById(bedId)
                 .orElseThrow(() ->
@@ -126,6 +132,12 @@ public class BedInchargeServiceImpl implements BedInchargeService {
 
         if (!"AVAILABLE".equalsIgnoreCase(bed.getStatus())) {
             throw new RuntimeException("Bed is not available");
+        }
+
+        Bed previousBed = admission.getBed();
+        if (previousBed != null && !previousBed.getId().equals(bed.getId())) {
+            previousBed.setStatus("AVAILABLE");
+            bedRepository.save(previousBed);
         }
 
         bed.setStatus("OCCUPIED");
@@ -138,11 +150,20 @@ public class BedInchargeServiceImpl implements BedInchargeService {
     }
 
     @Override
+    @Transactional
     public Bed releaseBed(Long bedId) {
 
         Bed bed = bedRepository.findById(bedId)
                 .orElseThrow(() ->
                         new RuntimeException("Bed not found"));
+
+        boolean inActiveUse = admissionRepository.findByBedId(bedId)
+                .stream()
+                .anyMatch(a -> "ADMITTED".equalsIgnoreCase(a.getStatus()));
+        if (inActiveUse) {
+            throw new RuntimeException(
+                    "Bed is assigned to an active admitted patient. Transfer or discharge the patient first.");
+        }
 
         bed.setStatus("AVAILABLE");
 
@@ -150,11 +171,16 @@ public class BedInchargeServiceImpl implements BedInchargeService {
     }
 
     @Override
+    @Transactional
     public Admission transferBed(Long admissionId, Long newBedId) {
 
         Admission admission = admissionRepository.findById(admissionId)
                 .orElseThrow(() ->
                         new RuntimeException("Admission not found"));
+
+        if (!"ADMITTED".equalsIgnoreCase(admission.getStatus())) {
+            throw new RuntimeException("Cannot transfer a non-active admission");
+        }
 
         Bed newBed = bedRepository.findById(newBedId)
                 .orElseThrow(() ->

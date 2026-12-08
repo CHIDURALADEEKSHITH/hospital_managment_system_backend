@@ -43,6 +43,7 @@ public class PasswordResetService {
 
     public Map<String, Object> requestOtp(String rawEmail) {
 
+        cleanupExpiredRecords();
         String email = normalizeEmail(rawEmail);
 
         Map<String, Object> response = new HashMap<>();
@@ -196,6 +197,12 @@ public class PasswordResetService {
         }
 
         return email;
+    }
+
+    private void cleanupExpiredRecords() {
+        Instant now = Instant.now();
+        otpRecords.entrySet().removeIf(entry -> now.isAfter(entry.getValue().expiresAt));
+        resetRecords.entrySet().removeIf(entry -> now.isAfter(entry.getValue().expiresAt));
     }
 
     private static class OtpRecord {

@@ -7,6 +7,7 @@ import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -20,7 +21,8 @@ public class LabInchargeServiceImpl implements LabInchargeService {
 
     private final LabTestRepository labTestRepository;
 
-    private final String uploadDirectory = "uploads/lab-reports/";
+    @Value("${file.upload-dir:uploads}")
+    private String uploadBaseDir;
 
     public LabInchargeServiceImpl(LabTestRepository labTestRepository) {
         this.labTestRepository = labTestRepository;
@@ -56,9 +58,13 @@ public class LabInchargeServiceImpl implements LabInchargeService {
     @Override
     public LabTest enterTestResult(Long testId, String result) {
 
+        if (result == null || result.isBlank()) {
+            throw new IllegalArgumentException("Test result cannot be empty");
+        }
+
         LabTest labTest = getTestById(testId);
 
-        labTest.setResult(result);
+        labTest.setResult(result.trim());
 
         return labTestRepository.save(labTest);
     }
@@ -80,7 +86,7 @@ public class LabInchargeServiceImpl implements LabInchargeService {
 
         try {
 
-            Path uploadPath = Paths.get(uploadDirectory);
+            Path uploadPath = Paths.get(uploadBaseDir, "lab-reports");
 
             if (!Files.exists(uploadPath)) {
                 Files.createDirectories(uploadPath);

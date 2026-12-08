@@ -51,6 +51,10 @@ public interface AppointmentRepository
     List<Appointment> findByStatus(
             String status
     );
-    
-   
+
+    List<Appointment> findByDoctorIdAndAppointmentDateAndStatusNotIn(
+            Long doctorId,
+            LocalDate appointmentDate,
+            List<String> statuses
+    );
 }

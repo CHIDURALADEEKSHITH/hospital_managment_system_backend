@@ -20,6 +20,12 @@ public class ResendEmailService {
 
     public void sendOtpEmail(String recipientEmail, String otp) {
 
+        if (senderEmail == null || senderEmail.isBlank()) {
+            throw new IllegalStateException(
+                    "Email service is not configured. Set MAIL_USERNAME and MAIL_PASSWORD environment variables."
+            );
+        }
+
         SimpleMailMessage message = new SimpleMailMessage();
 
         message.setFrom(senderEmail);

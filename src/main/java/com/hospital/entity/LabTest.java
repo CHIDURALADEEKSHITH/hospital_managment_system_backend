@@ -34,6 +34,14 @@ public class LabTest {
 
     private String testCategory;
 
+    private String priority;
+
+    @Column(columnDefinition = "TEXT")
+    private String clinicalReason;
+
+    @Column(columnDefinition = "TEXT")
+    private String instructions;
+
     private String result;
 
     private String reportFilePath;

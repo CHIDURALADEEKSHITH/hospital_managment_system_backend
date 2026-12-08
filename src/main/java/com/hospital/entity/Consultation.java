@@ -1,5 +1,6 @@
 package com.hospital.entity;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 import jakarta.persistence.*;
@@ -44,13 +45,16 @@ public class Consultation {
 
     private String followUpInformation;
 
-    private LocalDateTime followUpDate;
+    private LocalDate followUpDate;
 
     private boolean admissionRecommended;
 
     private boolean operationRecommended;
 
     private boolean dischargeRecommended;
+
+    @Transient
+    private String recommendation;
 
     private LocalDateTime consultationDate;
 }

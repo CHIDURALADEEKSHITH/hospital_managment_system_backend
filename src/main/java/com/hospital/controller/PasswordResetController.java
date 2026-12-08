@@ -32,6 +32,8 @@ public class PasswordResetController {
 
         } catch (IllegalArgumentException e) {
             return errorResponse(e.getMessage(), HttpStatus.BAD_REQUEST);
+        } catch (IllegalStateException e) {
+            return errorResponse(e.getMessage(), HttpStatus.SERVICE_UNAVAILABLE);
         }
     }
 
@@ -52,6 +54,8 @@ public class PasswordResetController {
 
         } catch (IllegalArgumentException e) {
             return errorResponse(e.getMessage(), HttpStatus.BAD_REQUEST);
+        } catch (IllegalStateException e) {
+            return errorResponse(e.getMessage(), HttpStatus.SERVICE_UNAVAILABLE);
         }
     }
 
@@ -75,6 +79,8 @@ public class PasswordResetController {
 
         } catch (IllegalArgumentException e) {
             return errorResponse(e.getMessage(), HttpStatus.BAD_REQUEST);
+        } catch (IllegalStateException e) {
+            return errorResponse(e.getMessage(), HttpStatus.SERVICE_UNAVAILABLE);
         }
     }
 

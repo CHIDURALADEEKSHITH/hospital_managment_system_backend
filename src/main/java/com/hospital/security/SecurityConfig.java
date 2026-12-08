@@ -1,8 +1,9 @@
-
 package com.hospital.security;
 
+import java.util.Arrays;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -23,9 +24,16 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 public class SecurityConfig {
 
     private final JwtFilter jwtFilter;
+    private final JwtAuthenticationEntryPoint authenticationEntryPoint;
 
-    public SecurityConfig(JwtFilter jwtFilter) {
+    @Value("${app.cors.allowed-origins:http://localhost:5173,https://hospital-managment-system-frontend-phi.vercel.app}")
+    private String allowedOrigins;
+
+    public SecurityConfig(
+            JwtFilter jwtFilter,
+            JwtAuthenticationEntryPoint authenticationEntryPoint) {
         this.jwtFilter = jwtFilter;
+        this.authenticationEntryPoint = authenticationEntryPoint;
     }
 
     @Bean
@@ -33,178 +41,114 @@ public class SecurityConfig {
             HttpSecurity http) throws Exception {
 
         http
-
-            // CORS
-            .cors(cors ->
-                cors.configurationSource(corsConfigurationSource())
-            )
-
-            // Disable CSRF because we are using JWT
+            .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .csrf(csrf -> csrf.disable())
-
-            // Stateless JWT authentication
             .sessionManagement(session ->
-                session.sessionCreationPolicy(
-                    SessionCreationPolicy.STATELESS
-                )
+                session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
             )
-
+            .exceptionHandling(ex ->
+                ex.authenticationEntryPoint(authenticationEntryPoint)
+            )
             .authorizeHttpRequests(auth -> auth
-
-                // AUTHENTICATION APIs
-                .requestMatchers("/auth/**")
-                .permitAll()
-
-                // SWAGGER
+                // PUBLIC AUTH & SWAGGER
+                .requestMatchers(
+                    "/auth/login",
+                    "/auth/register",
+                    "/auth/forgot-password",
+                    "/auth/verify-otp",
+                    "/auth/reset-password",
+                    "/patient/register"
+                ).permitAll()
                 .requestMatchers(
                     "/swagger-ui/**",
                     "/swagger-ui.html",
-                    "/v3/api-docs/**"
-                )
-                .permitAll()
+                    "/v3/api-docs/**",
+                    "/error"
+                ).permitAll()
+                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
 
-                // CORS PREFLIGHT
-                .requestMatchers(HttpMethod.OPTIONS, "/**")
-                .permitAll()
+                // PROFILE UPDATES (authenticated)
+                .requestMatchers("/auth/patient/profile").hasRole("PATIENT")
+                .requestMatchers("/auth/profile", "/auth/staff/profile").authenticated()
 
-                // ADMIN
-                .requestMatchers("/admin/**")
-                .hasRole("ADMIN")
+                // DEPARTMENTS (public/authenticated read, admin write)
+                .requestMatchers(HttpMethod.GET, "/departments/**").authenticated()
+                .requestMatchers("/admin/**").hasRole("ADMIN")
 
-                // DOCTOR SPECIALIZATION APIs
+                // SHARED DOCTOR LOOKUPS (booking / walk-in / admin)
                 .requestMatchers(
                     HttpMethod.GET,
-                    "/doctor/specializations"
-                )
-                .hasAnyRole(
-                    "PATIENT",
-                    "DOCTOR",
-                    "ADMIN",
-                    "RECEPTIONIST"
-                )
-
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/doctor/specialization/**"
-                )
-                .hasAnyRole(
-                    "PATIENT",
-                    "DOCTOR",
-                    "ADMIN",
-                    "RECEPTIONIST"
-                )
-
-                // DOCTOR AVAILABILITY
-                // Patients can view available slots while booking.
-                .requestMatchers(
-                    HttpMethod.GET,
-                    "/doctor/*/availability"
-                )
-                .hasAnyRole(
-                    "PATIENT",
-                    "DOCTOR",
-                    "ADMIN",
-                    "RECEPTIONIST"
-                )
+                    "/doctor/specializations",
+                    "/doctor/specialization/**",
+                    "/doctor/*/availability",
+                    "/doctor/*/available-slots"
+                ).hasAnyRole("PATIENT", "DOCTOR", "ADMIN", "RECEPTIONIST")
 
                 // DOCTOR
-                // Other doctor APIs remain accessible only to doctors.
-                .requestMatchers("/doctor/**")
-                .hasRole("DOCTOR")
+                .requestMatchers("/doctor/**").hasRole("DOCTOR")
 
                 // NURSE
-                .requestMatchers("/nurse/**")
-                .hasRole("NURSE")
+                .requestMatchers("/nurse/**").hasRole("NURSE")
 
                 // PATIENT
-                .requestMatchers("/patient/**")
-                .hasRole("PATIENT")
+                .requestMatchers("/patient/**").hasRole("PATIENT")
 
                 // RECEPTIONIST
-                .requestMatchers("/receptionist/**")
-                .authenticated()
+                .requestMatchers("/receptionist/**").hasRole("RECEPTIONIST")
 
-                // PHARMACIST
-                .requestMatchers("/pharmacist/**")
-                .authenticated()
+                // PHARMACIST (unchanged)
+                .requestMatchers("/pharmacist/**").hasRole("PHARMACIST")
 
-                // LAB IN-CHARGE
-                .requestMatchers("/lab/**")
-                .authenticated()
+                // LAB IN-CHARGE + shared read endpoints for reports/tests
+                .requestMatchers(HttpMethod.GET, "/lab/test/*/report")
+                    .hasAnyRole("LAB_INCHARGE", "DOCTOR", "PATIENT")
+                .requestMatchers(HttpMethod.GET, "/lab/patient/*/tests")
+                    .hasAnyRole("LAB_INCHARGE", "DOCTOR", "RECEPTIONIST")
+                .requestMatchers("/lab/**").hasRole("LAB_INCHARGE")
 
-                // BED IN-CHARGE
-                .requestMatchers("/bed/**")
-                .authenticated()
+                // BED IN-CHARGE + shared read summaries for Admin
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/bed/beds/summary",
+                    "/bed/beds/ward-summary",
+                    "/bed/wards"
+                ).hasAnyRole("BED_INCHARGE", "ADMIN")
+                .requestMatchers("/bed/**").hasRole("BED_INCHARGE")
 
-                // EVERYTHING ELSE
-                .anyRequest()
-                .authenticated()
+                .anyRequest().authenticated()
             )
-
-            // JWT FILTER
-            .addFilterBefore(
-                jwtFilter,
-                UsernamePasswordAuthenticationFilter.class
-            );
+            .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
 
-    // CORS CONFIGURATION
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
-
-        CorsConfiguration configuration =
-            new CorsConfiguration();
-
-        // Local development + deployed Vercel frontend
-        configuration.setAllowedOrigins(
-            List.of(
-                "http://localhost:5173",
-                "https://hospital-managment-system-frontend-phi.vercel.app"
-            )
-        );
-
+        CorsConfiguration configuration = new CorsConfiguration();
+        List<String> origins = Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .toList();
+        configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(
-            List.of(
-                "GET",
-                "POST",
-                "PUT",
-                "DELETE",
-                "PATCH",
-                "OPTIONS"
-            )
+            List.of("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS")
         );
-
-        configuration.setAllowedHeaders(
-            List.of("*")
-        );
-
+        configuration.setAllowedHeaders(List.of("*"));
         configuration.setAllowCredentials(true);
 
-        UrlBasedCorsConfigurationSource source =
-            new UrlBasedCorsConfigurationSource();
-
-        source.registerCorsConfiguration(
-            "/**",
-            configuration
-        );
-
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", configuration);
         return source;
     }
 
-    // PASSWORD ENCODER
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
     }
 
-    // AUTHENTICATION MANAGER
     @Bean
     public AuthenticationManager authenticationManager(
-            AuthenticationConfiguration configuration)
-            throws Exception {
-
+            AuthenticationConfiguration configuration) throws Exception {
         return configuration.getAuthenticationManager();
     }
 }

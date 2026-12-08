@@ -2,6 +2,8 @@ package com.hospital.security;
 
 import java.io.IOException;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -16,6 +18,8 @@ import jakarta.servlet.http.HttpServletResponse;
 
 @Component
 public class JwtFilter extends OncePerRequestFilter {
+
+    private static final Logger log = LoggerFactory.getLogger(JwtFilter.class);
 
     private final JwtService jwtService;
     private final CustomUserDetailsService userDetailsService;
@@ -35,68 +39,23 @@ public class JwtFilter extends OncePerRequestFilter {
             FilterChain filterChain)
             throws ServletException, IOException {
 
-        String requestURI = request.getRequestURI();
+        String authorizationHeader = request.getHeader("Authorization");
 
-        System.out.println();
-        System.out.println("========================================");
-        System.out.println("JWT FILTER");
-        System.out.println("Request: " + requestURI);
-
-        String authorizationHeader =
-                request.getHeader("Authorization");
-
-        // No JWT token
-        if (authorizationHeader == null ||
-                !authorizationHeader.startsWith("Bearer ")) {
-
-            System.out.println("Authorization header: NOT FOUND");
-
+        if (authorizationHeader == null || !authorizationHeader.startsWith("Bearer ")) {
             filterChain.doFilter(request, response);
             return;
         }
 
         String token = authorizationHeader.substring(7);
 
-        System.out.println("Authorization header: FOUND");
-        System.out.println("Token received");
-
         try {
-
-            // Get email from JWT
             String email = jwtService.extractEmail(token);
 
-            System.out.println("Email from JWT: " + email);
+            if (email != null && SecurityContextHolder.getContext().getAuthentication() == null) {
+                UserDetails userDetails = userDetailsService.loadUserByUsername(email);
 
-            if (email != null &&
-                    SecurityContextHolder
-                            .getContext()
-                            .getAuthentication() == null) {
-
-                // Load user from database
-                UserDetails userDetails =
-                        userDetailsService
-                                .loadUserByUsername(email);
-
-                System.out.println(
-                        "User authorities: "
-                        + userDetails.getAuthorities()
-                );
-
-                // Validate JWT
-                boolean valid =
-                        jwtService.isTokenValid(
-                                token,
-                                email
-                        );
-
-                System.out.println(
-                        "JWT valid: " + valid
-                );
-
-                if (valid) {
-
-                    UsernamePasswordAuthenticationToken
-                            authentication =
+                if (userDetails.isEnabled() && jwtService.isTokenValid(token, email)) {
+                    UsernamePasswordAuthenticationToken authentication =
                             new UsernamePasswordAuthenticationToken(
                                     userDetails,
                                     null,
@@ -104,69 +63,15 @@ public class JwtFilter extends OncePerRequestFilter {
                             );
 
                     authentication.setDetails(
-                            new WebAuthenticationDetailsSource()
-                                    .buildDetails(request)
+                            new WebAuthenticationDetailsSource().buildDetails(request)
                     );
 
-                    SecurityContextHolder
-                            .getContext()
-                            .setAuthentication(authentication);
-
-                    System.out.println(
-                            "AUTHENTICATION SUCCESS"
-                    );
-
-                    System.out.println(
-                            "Logged-in user: "
-                            + userDetails.getUsername()
-                    );
-
-                    System.out.println(
-                            "Authorities: "
-                            + userDetails.getAuthorities()
-                    );
-
-                    // Final authentication check
-                    System.out.println(
-                            "FINAL AUTH USER: "
-                            + SecurityContextHolder
-                                    .getContext()
-                                    .getAuthentication()
-                                    .getName()
-                    );
-
-                    System.out.println(
-                            "FINAL AUTHORITIES: "
-                            + SecurityContextHolder
-                                    .getContext()
-                                    .getAuthentication()
-                                    .getAuthorities()
-                    );
-
-                    System.out.println(
-                            "REQUEST URI: "
-                            + requestURI
-                    );
-
-                } else {
-
-                    System.out.println(
-                            "AUTHENTICATION FAILED: INVALID TOKEN"
-                    );
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
                 }
             }
-
         } catch (Exception e) {
-
-            System.out.println(
-                    "JWT ERROR: "
-                    + e.getMessage()
-            );
-
-            e.printStackTrace();
+            log.debug("JWT authentication skipped for {}: {}", request.getRequestURI(), e.getMessage());
         }
-
-        System.out.println("========================================");
 
         filterChain.doFilter(request, response);
     }

@@ -23,6 +23,10 @@ public interface PatientService {
 
     Appointment bookAppointment(Appointment appointment);
 
+    Appointment verifyPatientAppointment(Long appointmentId, Long patientId);
+
+    Appointment cancelAppointment(Long appointmentId, Long patientId);
+
     List<Appointment> getPatientAppointments(Long patientId);
 
     List<Consultation> getPatientConsultations(Long patientId);

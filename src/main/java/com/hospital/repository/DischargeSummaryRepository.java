@@ -1,5 +1,6 @@
 package com.hospital.repository;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -14,6 +15,10 @@ public interface DischargeSummaryRepository
     Optional<DischargeSummary> findByAdmissionId(Long admissionId);
 
     Optional<DischargeSummary> findByPatientId(Long patientId);
+
+    List<DischargeSummary> findByPatientIdOrderByDischargeDateDesc(Long patientId);
+
+    List<DischargeSummary> findByDoctorIdOrderByDischargeDateDesc(Long doctorId);
 
     boolean existsByAdmissionId(Long admissionId);
 }

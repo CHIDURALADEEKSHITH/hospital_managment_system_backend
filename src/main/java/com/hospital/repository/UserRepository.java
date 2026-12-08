@@ -28,4 +28,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     List<User> findByRoleAndStatus(String role, String status);
 
     List<User> findByStatus(String status);
+
+    List<User> findByFullNameContainingIgnoreCaseAndRole(String fullName, String role);
+
+    Optional<User> findByMobileAndRole(String mobile, String role);
 }

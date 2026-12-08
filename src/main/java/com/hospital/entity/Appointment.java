@@ -53,4 +53,7 @@ public class Appointment {
     
     @Column(nullable = false)
     private boolean verified = false;
+
+    @Column(nullable = false)
+    private boolean patientVerified = false;
 }

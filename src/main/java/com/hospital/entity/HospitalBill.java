@@ -56,6 +56,8 @@ public class HospitalBill {
 
     private Double roomCharges;
 
+    private Double surgeryCharges;
+
     private Double otherCharges;
 
     // Total
@@ -63,6 +65,8 @@ public class HospitalBill {
 
     // PAID / PENDING
     private String paymentStatus;
+
+    private String paymentMethod;
 
     // Date
     private LocalDateTime billDate;

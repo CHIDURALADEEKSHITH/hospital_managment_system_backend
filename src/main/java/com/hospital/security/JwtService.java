@@ -16,17 +16,17 @@ import javax.crypto.SecretKey;
 public class JwtService {
 
     private final SecretKey secretKey;
-
-    private final long jwtExpiration =
-            1000 * 60 * 60 * 24;
+    private final long jwtExpiration;
 
     public JwtService(
-            @Value("${jwt.secret}") String secret) {
+            @Value("${jwt.secret}") String secret,
+            @Value("${jwt.expiration:86400000}") long jwtExpiration) {
 
         this.secretKey =
                 Keys.hmacShaKeyFor(
                         secret.getBytes(StandardCharsets.UTF_8)
                 );
+        this.jwtExpiration = jwtExpiration;
     }
 
     public String generateToken(

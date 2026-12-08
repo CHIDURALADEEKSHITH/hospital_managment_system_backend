@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.hospital.entity.LabTest;
+import com.hospital.security.AuthAccessHelper;
 import com.hospital.service.LabInchargeService;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpHeaders;
@@ -17,9 +18,13 @@ import org.springframework.http.HttpHeaders;
 public class LabInchargeController {
 
     private final LabInchargeService labInchargeService;
+    private final AuthAccessHelper authAccessHelper;
 
-    public LabInchargeController(LabInchargeService labInchargeService) {
+    public LabInchargeController(
+            LabInchargeService labInchargeService,
+            AuthAccessHelper authAccessHelper) {
         this.labInchargeService = labInchargeService;
+        this.authAccessHelper = authAccessHelper;
     }
 
     // View pending laboratory tests
@@ -144,11 +149,17 @@ public class LabInchargeController {
         return ResponseEntity.ok(
                 labInchargeService.getTestsByCategory(testCategory));
     }
- // Download/View laboratory report
+    // Download/View laboratory report
     @GetMapping("/test/{testId}/report")
     public ResponseEntity<?> downloadReport(@PathVariable Long testId) {
 
         try {
+            LabTest labTest = labInchargeService.getTestById(testId);
+            if (labTest.getPatient() != null) {
+                authAccessHelper.assertSelfOrRole(
+                        labTest.getPatient().getId(),
+                        "LAB_INCHARGE", "DOCTOR", "ADMIN");
+            }
 
             Resource resource = labInchargeService.downloadReport(testId);
 

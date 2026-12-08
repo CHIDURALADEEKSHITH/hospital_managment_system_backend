@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.hospital.entity.Appointment;
 import com.hospital.entity.HospitalBill;
+import com.hospital.entity.PharmacyBill;
 import com.hospital.entity.User;
 
 public interface AdminService {
@@ -19,6 +20,8 @@ public interface AdminService {
     User activateStaff(Long userId);
 
     User deactivateStaff(Long userId);
+
+    User updateStaff(Long userId, User payload);
 
     List<User> getAllPatients();
 
@@ -40,4 +43,6 @@ public interface AdminService {
 
     // Billing
     List<HospitalBill> getAllBilling();
+
+    List<PharmacyBill> getAllPharmacyBilling();
 }

@@ -9,12 +9,14 @@ import org.springframework.web.bind.annotation.*;
 import com.hospital.entity.Admission;
 import com.hospital.entity.Appointment;
 import com.hospital.entity.Consultation;
+import com.hospital.entity.DischargeSummary;
 import com.hospital.entity.HospitalBill;
 import com.hospital.entity.LabTest;
 import com.hospital.entity.PharmacyBill;
 import com.hospital.entity.Prescription;
 import com.hospital.entity.User;
 import com.hospital.entity.Vital;
+import com.hospital.security.AuthAccessHelper;
 import com.hospital.service.PatientService;
 
 @RestController
@@ -22,294 +24,121 @@ import com.hospital.service.PatientService;
 public class PatientController {
 
     private final PatientService patientService;
+    private final AuthAccessHelper authAccessHelper;
 
-    public PatientController(PatientService patientService) {
+    public PatientController(
+            PatientService patientService,
+            AuthAccessHelper authAccessHelper) {
         this.patientService = patientService;
+        this.authAccessHelper = authAccessHelper;
     }
-
-    // =========================================================
-    // PATIENT REGISTRATION
-    // =========================================================
 
     @PostMapping("/register")
-    public ResponseEntity<?> registerPatient(
-            @RequestBody User patient) {
-
-        try {
-
-            User registeredPatient =
-                    patientService.registerPatient(patient);
-
-            return ResponseEntity
-                    .status(HttpStatus.CREATED)
-                    .body(registeredPatient);
-
-        } catch (RuntimeException e) {
-
-            return ResponseEntity
-                    .status(HttpStatus.BAD_REQUEST)
-                    .body(e.getMessage());
-        }
+    public ResponseEntity<?> registerPatient(@RequestBody User patient) {
+        User registeredPatient = patientService.registerPatient(patient);
+        return ResponseEntity.status(HttpStatus.CREATED).body(registeredPatient);
     }
-
-
-    // =========================================================
-    // GET PATIENT BY ID
-    // =========================================================
 
     @GetMapping("/{patientId}")
-    public ResponseEntity<?> getPatientById(
-            @PathVariable Long patientId) {
-
-        try {
-
-            return ResponseEntity.ok(
-                    patientService.getPatientById(patientId)
-            );
-
-        } catch (RuntimeException e) {
-
-            return ResponseEntity
-                    .status(HttpStatus.NOT_FOUND)
-                    .body(e.getMessage());
-        }
+    public ResponseEntity<?> getPatientById(@PathVariable Long patientId) {
+        authAccessHelper.assertSelfOrRole(patientId, "ADMIN");
+        return ResponseEntity.ok(patientService.getPatientById(patientId));
     }
-
-
-    // =========================================================
-    // GET PATIENT BY UHID
-    // =========================================================
 
     @GetMapping("/uhid/{uhid}")
-    public ResponseEntity<?> getPatientByUhid(
-            @PathVariable String uhid) {
-
-        try {
-
-            return ResponseEntity.ok(
-                    patientService.getPatientByUhid(uhid)
-            );
-
-        } catch (RuntimeException e) {
-
-            return ResponseEntity
-                    .status(HttpStatus.NOT_FOUND)
-                    .body(e.getMessage());
-        }
+    public ResponseEntity<?> getPatientByUhid(@PathVariable String uhid) {
+        User patient = patientService.getPatientByUhid(uhid);
+        authAccessHelper.assertSelfOrRole(patient.getId(), "ADMIN");
+        return ResponseEntity.ok(patient);
     }
-
-
-    // =========================================================
-    // BOOK APPOINTMENT
-    // =========================================================
 
     @PostMapping("/appointment")
-    public ResponseEntity<?> bookAppointment(
-            @RequestBody Appointment appointment) {
-
-        try {
-
-            Appointment savedAppointment =
-                    patientService.bookAppointment(appointment);
-
-            return ResponseEntity
-                    .status(HttpStatus.CREATED)
-                    .body(savedAppointment);
-
-        } catch (RuntimeException e) {
-
-            return ResponseEntity
-                    .status(HttpStatus.BAD_REQUEST)
-                    .body(e.getMessage());
+    public ResponseEntity<?> bookAppointment(@RequestBody Appointment appointment) {
+        if (appointment.getPatient() != null && appointment.getPatient().getId() != null) {
+            authAccessHelper.assertSelfOrRole(appointment.getPatient().getId(), "ADMIN");
         }
+        Appointment savedAppointment = patientService.bookAppointment(appointment);
+        return ResponseEntity.status(HttpStatus.CREATED).body(savedAppointment);
     }
 
+    @PutMapping("/appointment/{appointmentId}/verify")
+    public ResponseEntity<?> verifyAppointment(@PathVariable Long appointmentId) {
+        User current = authAccessHelper.getCurrentUser();
+        return ResponseEntity.ok(patientService.verifyPatientAppointment(appointmentId, current.getId()));
+    }
 
-    // =========================================================
-    // VIEW APPOINTMENTS
-    // GET /patient/10001/appointments
-    // =========================================================
+    @PutMapping("/appointment/{appointmentId}/cancel")
+    public ResponseEntity<?> cancelAppointment(@PathVariable Long appointmentId) {
+        User current = authAccessHelper.getCurrentUser();
+        return ResponseEntity.ok(patientService.cancelAppointment(appointmentId, current.getId()));
+    }
 
     @GetMapping("/{patientId}/appointments")
-    public ResponseEntity<List<Appointment>>
-    getPatientAppointments(
-            @PathVariable Long patientId) {
-
-        return ResponseEntity.ok(
-                patientService.getPatientAppointments(patientId)
-        );
+    public ResponseEntity<List<Appointment>> getPatientAppointments(@PathVariable Long patientId) {
+        authAccessHelper.assertSelfOrRole(patientId, "ADMIN");
+        return ResponseEntity.ok(patientService.getPatientAppointments(patientId));
     }
-
-
-    // =========================================================
-    // VIEW CONSULTATIONS
-    // =========================================================
 
     @GetMapping("/{patientId}/consultations")
-    public ResponseEntity<List<Consultation>>
-    getPatientConsultations(
-            @PathVariable Long patientId) {
-
-        return ResponseEntity.ok(
-                patientService.getPatientConsultations(patientId)
-        );
+    public ResponseEntity<List<Consultation>> getPatientConsultations(@PathVariable Long patientId) {
+        authAccessHelper.assertSelfOrRole(patientId, "ADMIN");
+        return ResponseEntity.ok(patientService.getPatientConsultations(patientId));
     }
-
-
-    // =========================================================
-    // VIEW VITALS
-    // =========================================================
 
     @GetMapping("/{patientId}/vitals")
-    public ResponseEntity<List<Vital>>
-    getPatientVitals(
-            @PathVariable Long patientId) {
-
-        return ResponseEntity.ok(
-                patientService.getPatientVitals(patientId)
-        );
+    public ResponseEntity<List<Vital>> getPatientVitals(@PathVariable Long patientId) {
+        authAccessHelper.assertSelfOrRole(patientId, "ADMIN");
+        return ResponseEntity.ok(patientService.getPatientVitals(patientId));
     }
-
-
-    // =========================================================
-    // VIEW PRESCRIPTIONS
-    // GET /patient/10001/prescriptions
-    // =========================================================
 
     @GetMapping("/{patientId}/prescriptions")
-    public ResponseEntity<List<Prescription>>
-    getPatientPrescriptions(
-            @PathVariable Long patientId) {
-
-        return ResponseEntity.ok(
-                patientService.getPatientPrescriptions(patientId)
-        );
+    public ResponseEntity<List<Prescription>> getPatientPrescriptions(@PathVariable Long patientId) {
+        authAccessHelper.assertSelfOrRole(patientId, "ADMIN");
+        return ResponseEntity.ok(patientService.getPatientPrescriptions(patientId));
     }
-
-
-    // =========================================================
-    // VIEW LAB TESTS
-    // Existing endpoint
-    // =========================================================
 
     @GetMapping("/{patientId}/lab-tests")
-    public ResponseEntity<List<LabTest>>
-    getPatientLabTests(
-            @PathVariable Long patientId) {
-
-        return ResponseEntity.ok(
-                patientService.getPatientLabTests(patientId)
-        );
+    public ResponseEntity<List<LabTest>> getPatientLabTests(@PathVariable Long patientId) {
+        authAccessHelper.assertSelfOrRole(patientId, "ADMIN");
+        return ResponseEntity.ok(patientService.getPatientLabTests(patientId));
     }
-
-
-    // =========================================================
-    // VIEW LAB REPORTS
-    // Frontend uses:
-    // GET /patient/{patientId}/lab-reports
-    //
-    // We use the existing service method because your
-    // backend already stores lab tests/reports through LabTest.
-    // =========================================================
 
     @GetMapping("/{patientId}/lab-reports")
-    public ResponseEntity<List<LabTest>>
-    getPatientLabReports(
-            @PathVariable Long patientId) {
-
-        return ResponseEntity.ok(
-                patientService.getPatientLabTests(patientId)
-        );
+    public ResponseEntity<List<LabTest>> getPatientLabReports(@PathVariable Long patientId) {
+        authAccessHelper.assertSelfOrRole(patientId, "ADMIN");
+        return ResponseEntity.ok(patientService.getPatientLabTests(patientId));
     }
-
-
-    // =========================================================
-    // VIEW ADMISSIONS
-    // =========================================================
 
     @GetMapping("/{patientId}/admissions")
-    public ResponseEntity<List<Admission>>
-    getPatientAdmissions(
-            @PathVariable Long patientId) {
-
-        return ResponseEntity.ok(
-                patientService.getPatientAdmissions(patientId)
-        );
+    public ResponseEntity<List<Admission>> getPatientAdmissions(@PathVariable Long patientId) {
+        authAccessHelper.assertSelfOrRole(patientId, "ADMIN");
+        return ResponseEntity.ok(patientService.getPatientAdmissions(patientId));
     }
-
-
-    // =========================================================
-    // VIEW DISCHARGE SUMMARY
-    // =========================================================
 
     @GetMapping("/admission/{admissionId}/discharge-summary")
-    public ResponseEntity<?> getDischargeSummary(
-            @PathVariable Long admissionId) {
-
-        try {
-
-            return ResponseEntity.ok(
-                    patientService.getDischargeSummary(admissionId)
-            );
-
-        } catch (RuntimeException e) {
-
-            return ResponseEntity
-                    .status(HttpStatus.NOT_FOUND)
-                    .body(e.getMessage());
+    public ResponseEntity<?> getDischargeSummary(@PathVariable Long admissionId) {
+        DischargeSummary summary = patientService.getDischargeSummary(admissionId);
+        if (summary.getPatient() != null) {
+            authAccessHelper.assertSelfOrRole(summary.getPatient().getId(), "ADMIN");
         }
+        return ResponseEntity.ok(summary);
     }
-
-
-    // =========================================================
-    // VIEW HOSPITAL BILLS
-    // Existing endpoint
-    // =========================================================
 
     @GetMapping("/{patientId}/hospital-bills")
-    public ResponseEntity<List<HospitalBill>>
-    getHospitalBills(
-            @PathVariable Long patientId) {
-
-        return ResponseEntity.ok(
-                patientService.getHospitalBills(patientId)
-        );
+    public ResponseEntity<List<HospitalBill>> getHospitalBills(@PathVariable Long patientId) {
+        authAccessHelper.assertSelfOrRole(patientId, "ADMIN");
+        return ResponseEntity.ok(patientService.getHospitalBills(patientId));
     }
-
-
-    // =========================================================
-    // VIEW BILLS
-    // Frontend uses:
-    // GET /patient/{patientId}/bills
-    //
-    // Currently this returns hospital bills.
-    // Pharmacy bills remain available separately below.
-    // =========================================================
 
     @GetMapping("/{patientId}/bills")
-    public ResponseEntity<List<HospitalBill>>
-    getBills(
-            @PathVariable Long patientId) {
-
-        return ResponseEntity.ok(
-                patientService.getHospitalBills(patientId)
-        );
+    public ResponseEntity<List<HospitalBill>> getBills(@PathVariable Long patientId) {
+        authAccessHelper.assertSelfOrRole(patientId, "ADMIN");
+        return ResponseEntity.ok(patientService.getHospitalBills(patientId));
     }
-
-
-    // =========================================================
-    // VIEW PHARMACY BILLS
-    // =========================================================
 
     @GetMapping("/{patientId}/pharmacy-bills")
-    public ResponseEntity<List<PharmacyBill>>
-    getPharmacyBills(
-            @PathVariable Long patientId) {
-
-        return ResponseEntity.ok(
-                patientService.getPharmacyBills(patientId)
-        );
+    public ResponseEntity<List<PharmacyBill>> getPharmacyBills(@PathVariable Long patientId) {
+        authAccessHelper.assertSelfOrRole(patientId, "ADMIN");
+        return ResponseEntity.ok(patientService.getPharmacyBills(patientId));
     }
-    
-    
 }

@@ -26,4 +26,8 @@ public interface AdmissionRepository
 
     // Get admissions belonging to a particular appointment
     List<Admission> findByAppointmentId(Long appointmentId);
+
+    List<Admission> findByAssignedNurseId(Long assignedNurseId);
+
+    List<Admission> findByDoctorIdAndStatus(Long doctorId, String status);
 }
